@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { Award, Trophy } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useStudyData } from '../context/StudyDataContext';
+import { GoogleAuthAlert } from './GoogleAuthAlert';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
 type SortMetric = 'readinessScore' | 'weeklyMcqs' | 'bestGtScore' | 'avgAccuracy';
 
 export const LeaderboardView: React.FC = () => {
-  const { user, leaderboard, analytics, settings, updateSettings, signInWithGoogle } =
+  const { user, syncError, leaderboard, analytics, settings, updateSettings, signInWithGoogle } =
     useStudyData();
   const [sortBy, setSortBy] = useState<SortMetric>('readinessScore');
 
@@ -23,7 +25,7 @@ export const LeaderboardView: React.FC = () => {
   return (
     <div className="space-y-5 sm:space-y-6">
       {/* Personal Benchmark Card */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="apple-card rounded-3xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Trophy className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -61,9 +63,11 @@ export const LeaderboardView: React.FC = () => {
         </div>
       </div>
 
+      <GoogleAuthAlert error={syncError} />
+
       {/* Leaderboard */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-        <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="apple-card rounded-3xl overflow-hidden">
+        <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <Award className="w-4 h-4 text-teal-700 dark:text-teal-400" />
             <span>Ranked by selected metric</span>
@@ -77,19 +81,29 @@ export const LeaderboardView: React.FC = () => {
                 { id: 'bestGtScore', label: 'Best GT' },
                 { id: 'avgAccuracy', label: 'Net %' },
               ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setSortBy(tab.id)}
-                className={`flex-1 sm:flex-none min-h-[38px] px-3 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                  sortBy === tab.id
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+            ).map((tab) => {
+              const active = sortBy === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setSortBy(tab.id)}
+                  className={`relative flex-1 sm:flex-none min-h-[38px] px-3 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'text-slate-900 dark:text-slate-100'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="leaderboard-sort-pill"
+                      transition={{ type: 'spring', stiffness: 450, damping: 34 }}
+                      className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

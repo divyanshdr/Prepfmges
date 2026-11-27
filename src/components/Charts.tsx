@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
 import {
   DailySeriesPoint,
   McqAttempt,
@@ -7,6 +8,8 @@ import {
   WeeklyDayPoint,
 } from '../types/fmge';
 import { FMGE_PASSING_SCORE, FMGE_TOTAL_MARKS } from '../data/fmgeSubjects';
+
+const CHART_EASE = [0.16, 1, 0.3, 1] as const;
 
 export const ReadinessPanel: React.FC<{
   readiness: ReadinessBreakdown;
@@ -53,7 +56,7 @@ export const ReadinessPanel: React.FC<{
   ];
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col justify-between gap-6">
+    <div className="apple-card rounded-3xl p-6 flex flex-col justify-between gap-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -79,7 +82,7 @@ export const ReadinessPanel: React.FC<{
               strokeWidth="10"
               className="stroke-slate-100 dark:stroke-slate-800"
             />
-            <circle
+            <motion.circle
               cx="70"
               cy="70"
               r={radius}
@@ -87,8 +90,10 @@ export const ReadinessPanel: React.FC<{
               strokeWidth="10"
               strokeLinecap="round"
               strokeDasharray={circumference}
-              strokeDashoffset={offset}
-              className={`${ringStroke} transition-all duration-300`}
+              initial={{ strokeDashoffset: circumference }}
+              animate={{ strokeDashoffset: offset }}
+              transition={{ duration: 0.7, ease: CHART_EASE }}
+              className={ringStroke}
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -102,7 +107,7 @@ export const ReadinessPanel: React.FC<{
         </div>
 
         <div className="flex-1 w-full space-y-3.5">
-          {pillars.map((p) => (
+          {pillars.map((p, idx) => (
             <div key={p.label} className="space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-slate-700 dark:text-slate-200">{p.label}</span>
@@ -111,9 +116,12 @@ export const ReadinessPanel: React.FC<{
                 </span>
               </div>
               <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-teal-600 dark:bg-teal-500 transition-all duration-300"
-                  style={{ width: `${p.value}%` }}
+                <motion.div
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: p.value / 100 }}
+                  transition={{ duration: 0.55, delay: idx * 0.06, ease: CHART_EASE }}
+                  style={{ transformOrigin: '0% 50%' }}
+                  className="h-full w-full rounded-full bg-teal-600 dark:bg-teal-500"
                 />
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">{p.detail}</p>
@@ -164,7 +172,7 @@ export const DailyPerformanceChart: React.FC<{
   const labelEvery = series.length <= 14 ? 2 : series.length <= 30 ? 5 : 14;
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
+    <div className="apple-card rounded-3xl p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -448,7 +456,7 @@ export const GtTrajectoryChart: React.FC<{ gtAttempts: McqAttempt[] }> = ({
   const sorted = [...gtAttempts].sort((a, b) => a.date.localeCompare(b.date));
   if (sorted.length === 0) {
     return (
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6">
+      <div className="apple-card rounded-3xl p-6">
         <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
           Grand Test (GT) Progression
         </h3>
@@ -486,7 +494,7 @@ export const GtTrajectoryChart: React.FC<{ gtAttempts: McqAttempt[] }> = ({
   const passY = padTop + innerH - (FMGE_PASSING_SCORE / FMGE_TOTAL_MARKS) * innerH;
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
+    <div className="apple-card rounded-3xl p-6 space-y-4">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -599,7 +607,7 @@ export const SubjectMasteryBars: React.FC<{
 
   if (active.length === 0) {
     return (
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6">
+      <div className="apple-card rounded-3xl p-6">
         <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
           Subject-Wise Net Accuracy Ranking
         </h3>
@@ -611,7 +619,7 @@ export const SubjectMasteryBars: React.FC<{
   }
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
+    <div className="apple-card rounded-3xl p-6 space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -624,7 +632,7 @@ export const SubjectMasteryBars: React.FC<{
       </div>
 
       <div className="space-y-3">
-        {active.map((item) => {
+        {active.map((item, idx) => {
           const barColor =
             item.status === 'Strong'
               ? 'bg-emerald-600 dark:bg-emerald-500'
@@ -652,9 +660,12 @@ export const SubjectMasteryBars: React.FC<{
                 </div>
               </div>
               <div className="relative h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                <div
-                  className={`h-full rounded-full ${barColor} transition-all duration-300`}
-                  style={{ width: `${Math.min(100, item.netPercent)}%` }}
+                <motion.div
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: Math.min(1, item.netPercent / 100) }}
+                  transition={{ duration: 0.45, delay: Math.min(0.4, idx * 0.03), ease: CHART_EASE }}
+                  style={{ transformOrigin: '0% 50%' }}
+                  className={`h-full w-full rounded-full ${barColor}`}
                 />
                 <div
                   className="absolute top-0 bottom-0 w-px bg-slate-400/70 dark:bg-slate-500/70"
@@ -717,7 +728,7 @@ export const WeeklyGoalChart: React.FC<{
   const timeLabel = weeklyMinutes === 0 ? '—' : hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 flex flex-col justify-between">
+    <div className="apple-card rounded-3xl p-5 sm:p-6 space-y-4 flex flex-col justify-between h-full">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">

@@ -21,6 +21,7 @@ import {
 } from '../lib/spreadsheet';
 import { AttemptMode, McqAttempt } from '../types/fmge';
 import { GtTrajectoryChart } from './Charts';
+import { GoogleAuthAlert } from './GoogleAuthAlert';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface LogAndSpreadsheetViewProps {
@@ -167,11 +168,7 @@ export const LogAndSpreadsheetView: React.FC<LogAndSpreadsheetViewProps> = ({
           )}
         </div>
 
-        {syncError && (
-          <div className="px-4 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300">
-            {syncError}
-          </div>
-        )}
+        <GoogleAuthAlert error={syncError} />
 
         {statusMessage && (
           <div className="px-4 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900 text-xs text-teal-800 dark:text-teal-300">

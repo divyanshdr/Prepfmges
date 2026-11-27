@@ -17,7 +17,6 @@ import { LeaderboardView } from './components/LeaderboardView';
 import { LogAndSpreadsheetView } from './components/LogAndSpreadsheetView';
 import { OverviewView } from './components/OverviewView';
 import {
-  ChromeInstallBanner,
   OfflineIndicator,
   PWAInstallButton,
 } from './components/PWAInstallButton';
@@ -62,6 +61,7 @@ const AppShell: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<AttemptMode>('subject');
   const [modalSubjectId, setModalSubjectId] = useState<string | undefined>(undefined);
+  const [modalDate, setModalDate] = useState<string | undefined>(undefined);
   const [editingAttempt, setEditingAttempt] = useState<McqAttempt | null>(null);
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -100,10 +100,11 @@ const AppShell: React.FC = () => {
     return () => window.clearInterval(timer);
   }, [settings.reminderEnabled, settings.reminderTime, settings.dailyMcqGoal, analytics.todayMcqs]);
 
-  const openLogger = (mode: AttemptMode = 'subject', subjectId?: string) => {
+  const openLogger = (mode: AttemptMode = 'subject', subjectId?: string, date?: string) => {
     setEditingAttempt(null);
     setModalMode(mode);
     setModalSubjectId(subjectId);
+    setModalDate(date);
     setModalOpen(true);
   };
 
@@ -111,6 +112,7 @@ const AppShell: React.FC = () => {
     setEditingAttempt(attempt);
     setModalMode(attempt.mode);
     setModalSubjectId(attempt.subjectId);
+    setModalDate(attempt.date);
     setModalOpen(true);
   };
 
@@ -134,17 +136,18 @@ const AppShell: React.FC = () => {
 
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Desktop Sidebar (240px) */}
-      <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-        <div className="h-16 px-5 flex items-center border-b border-slate-200 dark:border-slate-800">
-          <button
+      {/* Desktop Sidebar (240px) — macOS Frosted Glass */}
+      <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200/80 dark:border-white/[0.08] apple-glass">
+        <div className="h-16 px-5 flex items-center border-b border-slate-200/70 dark:border-white/[0.06]">
+          <motion.button
+            whileTap={{ scale: 0.97 }}
             type="button"
             onClick={() => setShowStartPage(true)}
             title="Open PulsePrep Start Page"
             className="text-left focus:outline-none"
           >
             <BrandLogo size="sm" showText />
-          </button>
+          </motion.button>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Primary Navigation">
@@ -152,25 +155,26 @@ const AppShell: React.FC = () => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
+                whileTap={{ scale: 0.98 }}
                 onClick={() => setActiveTab(item.id)}
-                className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap ${
                   active
                     ? 'text-teal-800 dark:text-teal-300'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100'
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="desktop-nav-active"
-                    transition={{ duration: 0.2, ease: EASE_OUT }}
-                    className="absolute inset-0 rounded-lg bg-teal-50 dark:bg-teal-950/50 -z-0"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="absolute inset-0 rounded-xl bg-teal-50/90 dark:bg-teal-950/60 ring-1 ring-teal-200/60 dark:ring-teal-800/50 -z-0"
                   />
                 )}
                 <Icon className="w-4 h-4 shrink-0 relative z-10" />
                 <span className="relative z-10">{item.label}</span>
-              </button>
+              </motion.button>
             );
           })}
         </nav>
@@ -211,20 +215,15 @@ const AppShell: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="space-y-1.5">
-              <GoogleSignInButton onClick={signInWithGoogle} label="Sign in with Google" />
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-                Optional: sync to your free Google Spreadsheet & Leaderboard.
-              </p>
-            </div>
+            <GoogleSignInButton onClick={signInWithGoogle} label="Sign in with Google" />
           )}
         </div>
       </aside>
 
       {/* Main Content Shell */}
       <div className="flex-1 lg:pl-60 flex flex-col min-w-0 pb-16 lg:pb-0">
-        {/* Compact Sticky Top Bar */}
-        <header className="h-[52px] lg:h-16 sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4 sm:gap-8">
+        {/* Compact Sticky Top Bar — Apple OS Frosted Glass */}
+        <header className="h-[52px] lg:h-16 sticky top-0 z-30 apple-glass border-b border-slate-200/80 dark:border-white/[0.08] px-4 sm:px-6 flex items-center justify-between gap-4 sm:gap-8">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -294,7 +293,6 @@ const AppShell: React.FC = () => {
         </header>
 
         <main className="flex-1 max-w-[1200px] w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6">
-          <ChromeInstallBanner />
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -329,17 +327,18 @@ const AppShell: React.FC = () => {
         </main>
       </div>
 
-      {/* Fixed Smartphone Bottom Tab Bar (56px, thumb zone) */}
+      {/* Fixed Smartphone Bottom Tab Bar (56px, iOS Frosted Glass) */}
       <nav
         aria-label="Mobile Navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-5"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 apple-glass border-t border-slate-200/80 dark:border-white/[0.08] grid grid-cols-5"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
           return (
-            <button
+            <motion.button
               key={item.id}
+              whileTap={{ scale: 0.92 }}
               onClick={() => setActiveTab(item.id)}
               className={`relative min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
                 active
@@ -350,13 +349,18 @@ const AppShell: React.FC = () => {
               {active && (
                 <motion.span
                   layoutId="mobile-nav-indicator"
-                  transition={{ duration: 0.2, ease: EASE_OUT }}
+                  transition={{ type: 'spring', stiffness: 480, damping: 34 }}
                   className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-teal-700 dark:bg-teal-400"
                 />
               )}
-              <Icon className="w-5 h-5" />
+              <motion.span
+                animate={{ scale: active ? 1.08 : 1, y: active ? -0.5 : 0 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+              >
+                <Icon className="w-5 h-5" />
+              </motion.span>
               <span className="truncate max-w-full px-1">{item.shortLabel}</span>
-            </button>
+            </motion.button>
           );
         })}
       </nav>
@@ -366,6 +370,7 @@ const AppShell: React.FC = () => {
         editingAttempt={editingAttempt}
         defaultMode={modalMode}
         defaultSubjectId={modalSubjectId}
+        defaultDate={modalDate}
         onClose={() => setModalOpen(false)}
       />
       <OfflineIndicator />

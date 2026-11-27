@@ -117,6 +117,13 @@ export default defineConfig(() => {
           if (fs.existsSync(indexFile)) {
             fs.copyFileSync(indexFile, fallback404);
           }
+          fs.writeFileSync(path.join(distDir, '.nojekyll'), '');
+
+          if (!process.env.GITHUB_ACTIONS && fs.existsSync(distDir)) {
+            const docsDir = path.resolve(__dirname, 'docs');
+            fs.rmSync(docsDir, { recursive: true, force: true });
+            fs.cpSync(distDir, docsDir, { recursive: true, force: true });
+          }
         },
       },
     ],

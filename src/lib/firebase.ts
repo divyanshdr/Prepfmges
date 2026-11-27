@@ -1,9 +1,11 @@
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   User,
 } from 'firebase/auth';
@@ -17,6 +19,8 @@ import {
   persistentMultipleTabManager,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+
+export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 
 export const WORKSPACE_SCOPES = [
   'https://www.googleapis.com/auth/spreadsheets',
@@ -57,9 +61,56 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 let isSigningIn = false;
 let cachedAccessToken: string | null = null;
 
+function formatGoogleAuthError(err: unknown): Error {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: string }).code)
+      : '';
+  const msg = err instanceof Error ? err.message : String(err);
+
+  if (code === 'auth/unauthorized-domain' || msg.includes('auth/unauthorized-domain')) {
+    const host =
+      typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return new Error(
+      `UNAUTHORIZED_DOMAIN:${host}`
+    );
+  }
+
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return new Error('Google Sign-In was cancelled before completion. Please try again.');
+  }
+
+  if (code === 'auth/popup-blocked') {
+    return new Error(
+      'Sign-in popup was blocked by your browser. Please allow popups for this site and try again.'
+    );
+  }
+
+  if (code === 'auth/network-request-failed') {
+    return new Error('Network error while connecting to Google. Check your internet connection.');
+  }
+
+  return err instanceof Error ? err : new Error(msg || 'Google Sign-In failed');
+}
+
 export function initWorkspaceAuth(
   onUserChange: (user: User | null, accessToken: string | null) => void
 ) {
+  // Recover OAuth token if returning from mobile signInWithRedirect fallback
+  getRedirectResult(auth)
+    .then((result) => {
+      if (result) {
+        const credential = GoogleAuthProvider.credentialFromResult(result);
+        if (credential?.accessToken) {
+          cachedAccessToken = credential.accessToken;
+          onUserChange(result.user, cachedAccessToken);
+        }
+      }
+    })
+    .catch(() => {
+      // Ignore redirect probe errors if no redirect was pending
+    });
+
   return onAuthStateChanged(auth, (user) => {
     if (user) {
       onUserChange(user, cachedAccessToken);
@@ -82,11 +133,25 @@ export async function googleWorkspaceSignIn(): Promise<{
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error(
-        'Google Sheets permission token was not granted. Please allow Google Sheets access when signing in.'
+        'Google Sheets permission token was not granted. Please allow Google Sheets & Drive access when signing in.'
       );
     }
     cachedAccessToken = credential.accessToken;
     return { user: result.user, accessToken: cachedAccessToken };
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: string }).code)
+        : '';
+    // On mobile browsers / standalone PWAs where popups are blocked, automatically try redirect sign-in
+    if (code === 'auth/popup-blocked') {
+      try {
+        await signInWithRedirect(auth, googleProvider);
+      } catch (redirectErr) {
+        throw formatGoogleAuthError(redirectErr);
+      }
+    }
+    throw formatGoogleAuthError(err);
   } finally {
     isSigningIn = false;
   }

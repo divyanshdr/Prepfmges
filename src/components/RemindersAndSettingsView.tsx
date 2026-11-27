@@ -8,6 +8,7 @@ import {
   requestNotificationPermission,
   sendStudyNotification,
 } from '../lib/reminders';
+import { GoogleAuthAlert } from './GoogleAuthAlert';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -22,6 +23,7 @@ export const RemindersAndSettingsView: React.FC<RemindersAndSettingsViewProps> =
 }) => {
   const {
     user,
+    syncError,
     linkedSheet,
     settings,
     updateSettings,
@@ -53,23 +55,11 @@ export const RemindersAndSettingsView: React.FC<RemindersAndSettingsViewProps> =
     }
   };
 
-  const handleTestNotification = async () => {
-    const sent = await sendStudyNotification(
-      'FMGE Daily Practice Reminder',
-      `Target: ${settings.dailyMcqGoal} MCQs today for ${settings.examSession}. Open PulsePrep to log your attempt.`
-    );
-    setSavedNotice(
-      sent
-        ? 'Test notification sent!'
-        : 'Enable notification permissions first or use the Calendar .ics export.'
-    );
-  };
-
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Daily Study Reminders */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+        <div className="apple-card rounded-3xl p-6 space-y-5">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -122,18 +112,11 @@ export const RemindersAndSettingsView: React.FC<RemindersAndSettingsViewProps> =
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={handleTestNotification}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-            >
-              Send Test Alert
-            </button>
             <a
               href={getGoogleCalendarReminderUrl(settings)}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-teal-700 text-white text-xs font-medium hover:bg-teal-800 transition-colors"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-teal-700 text-white text-xs font-medium hover:bg-teal-800 transition-colors"
             >
               <Calendar className="w-3.5 h-3.5" />
               Add to Google Calendar
@@ -142,7 +125,7 @@ export const RemindersAndSettingsView: React.FC<RemindersAndSettingsViewProps> =
             <button
               type="button"
               onClick={() => downloadReminderIcs(settings)}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
               <Calendar className="w-3.5 h-3.5" />
               Download .ics Alarm
@@ -158,7 +141,7 @@ export const RemindersAndSettingsView: React.FC<RemindersAndSettingsViewProps> =
         </div>
 
         {/* FMGE Study Goal & Profile */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+        <div className="apple-card rounded-3xl p-6 space-y-5">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               FMGE Target & Profile
@@ -231,37 +214,40 @@ export const RemindersAndSettingsView: React.FC<RemindersAndSettingsViewProps> =
       </div>
 
       {/* Google Account & Offline App Install */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Google Account & Offline App Install
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {user
-              ? `Signed in as ${user.displayName || user.email}${linkedSheet ? ` · Sheet: ${linkedSheet.title}` : ''}`
-              : 'Sign in to sync with Google Sheets or install PulsePrep on your phone home screen for offline use.'}
-          </p>
-        </div>
+      <div className="apple-card rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              Google Account & Offline App Install
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {user
+                ? `Signed in as ${user.displayName || user.email}${linkedSheet ? ` · Sheet: ${linkedSheet.title}` : ''}`
+                : 'Sign in with Google Sheets or install to your home screen.'}
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <PWAInstallButton />
-          {user ? (
-            <button
-              type="button"
-              onClick={signOutUser}
-              className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign Out
-            </button>
-          ) : (
-            <GoogleSignInButton onClick={signInWithGoogle} />
-          )}
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <PWAInstallButton />
+            {user ? (
+              <button
+                type="button"
+                onClick={signOutUser}
+                className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sign Out
+              </button>
+            ) : (
+              <GoogleSignInButton onClick={signInWithGoogle} />
+            )}
+          </div>
         </div>
+        <GoogleAuthAlert error={syncError} />
       </div>
 
       {/* Appearance, Offline Storage & Data Management */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="apple-card rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             Appearance & Offline Storage

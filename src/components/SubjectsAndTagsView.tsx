@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Search, Trash2 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { FMGE_SUBJECTS } from '../data/fmgeSubjects';
 import { useStudyData } from '../context/StudyDataContext';
+import { SubjectIconTile } from '../lib/subjectIcons';
 import { SubjectMasteryBars } from './Charts';
 
 export const SubjectsAndTagsView: React.FC = () => {
@@ -37,8 +39,8 @@ export const SubjectsAndTagsView: React.FC = () => {
       <SubjectMasteryBars subjectStats={analytics.subjectStats} />
 
       {/* 19-Subject FMGE Mastery */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-        <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="apple-card rounded-3xl overflow-hidden">
+        <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               19-Subject FMGE Blueprint
@@ -50,19 +52,29 @@ export const SubjectsAndTagsView: React.FC = () => {
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-x-auto">
-              {(['All', 'Pre-Clinical', 'Para-Clinical', 'Clinical'] as const).map((phase) => (
-                <button
-                  key={phase}
-                  onClick={() => setPhaseFilter(phase)}
-                  className={`min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                    phaseFilter === phase
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                  }`}
-                >
-                  {phase}
-                </button>
-              ))}
+              {(['All', 'Pre-Clinical', 'Para-Clinical', 'Clinical'] as const).map((phase) => {
+                const active = phaseFilter === phase;
+                return (
+                  <button
+                    key={phase}
+                    onClick={() => setPhaseFilter(phase)}
+                    className={`relative min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'text-slate-900 dark:text-slate-100'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="subject-phase-pill"
+                        transition={{ type: 'spring', stiffness: 450, damping: 34 }}
+                        className="absolute inset-0 rounded-lg bg-white dark:bg-slate-900 shadow-xs"
+                      />
+                    )}
+                    <span className="relative z-10">{phase}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="relative">
@@ -91,13 +103,16 @@ export const SubjectsAndTagsView: React.FC = () => {
                     : 'text-slate-400 dark:text-slate-500';
             return (
               <div key={item.subject.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-                    {item.subject.name}
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
-                    {item.subject.phase} · {item.subject.examWeightage}m ·{' '}
-                    {item.total > 0 ? `${item.correct}C/${item.wrong}W/${item.skipped}S` : '0 Qs'}
+                <div className="flex items-center gap-3 min-w-0">
+                  <SubjectIconTile subjectId={item.subject.id} size="sm" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                      {item.subject.name}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+                      {item.subject.phase} · {item.subject.examWeightage}m ·{' '}
+                      {item.total > 0 ? `${item.correct}C/${item.wrong}W/${item.skipped}S` : '0 Qs'}
+                    </div>
                   </div>
                 </div>
                 <div className="text-right shrink-0">
@@ -143,7 +158,10 @@ export const SubjectsAndTagsView: React.FC = () => {
                     className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                   >
                     <td className="py-3 px-6 font-medium text-slate-900 dark:text-slate-100">
-                      {item.subject.name}
+                      <div className="flex items-center gap-2.5">
+                        <SubjectIconTile subjectId={item.subject.id} size="xs" />
+                        <span>{item.subject.name}</span>
+                      </div>
                     </td>
                     <td className="py-3 px-4 text-slate-500 dark:text-slate-400 whitespace-nowrap">
                       {item.subject.phase} · <span className="font-mono">{item.subject.examWeightage}m</span>
@@ -176,7 +194,7 @@ export const SubjectsAndTagsView: React.FC = () => {
 
       {/* Custom Topic Tags Manager & Analytics */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
-        <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="lg:col-span-5 apple-card rounded-3xl p-5 sm:p-6 space-y-4">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               Custom Topic Tags Library
@@ -253,7 +271,7 @@ export const SubjectsAndTagsView: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+        <div className="lg:col-span-7 apple-card rounded-3xl overflow-hidden">
           <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800">
             <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               Topic Tag Performance Analysis

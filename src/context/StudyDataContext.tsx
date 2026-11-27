@@ -103,7 +103,6 @@ interface StudyDataContextValue {
   deleteCustomTag: (id: string) => Promise<void>;
   updateSettings: (partial: Partial<UserSettings>) => Promise<void>;
   importCsvAttempts: (csvText: string) => Promise<{ importedCount: number; skippedRows: number }>;
-  loadSampleData: () => Promise<void>;
   clearAllLocalData: () => Promise<void>;
 }
 
@@ -256,7 +255,11 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({
         setLeaderboard(entries);
       },
       (err) => {
-        handleFirestoreError(err, OperationType.LIST, 'leaderboard');
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'leaderboard');
+        } catch {
+          // Non-fatal: personal local/Google Sheets features continue offline
+        }
       }
     );
     return () => unsub();
@@ -279,10 +282,15 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({
 
     if (attempts.length === 0) return;
 
+    const cleanDisplayName =
+      (settings.displayName || user.displayName || 'FMGE Aspirant').trim().slice(0, 60) ||
+      'FMGE Aspirant';
+    const cleanSession = (settings.examSession || 'FMGE Dec 2026').trim().slice(0, 40) || 'FMGE Dec 2026';
+
     const payload = {
       userId: user.uid,
-      displayName: (settings.displayName || user.displayName || 'FMGE Aspirant').slice(0, 60),
-      examSession: settings.examSession.slice(0, 40),
+      displayName: cleanDisplayName,
+      examSession: cleanSession,
       readinessScore: Math.max(0, Math.min(100, Number(analytics.readiness.score.toFixed(1)))),
       avgAccuracy: Math.max(0, Math.min(100, Number(analytics.overallNetPercent.toFixed(1)))),
       bestGtScore: clampInt(analytics.bestGtScore, 0, 300),
@@ -293,7 +301,11 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({
     };
 
     setDoc(lbRef, payload).catch((err) => {
-      handleFirestoreError(err, OperationType.WRITE, `leaderboard/${user.uid}`);
+      try {
+        handleFirestoreError(err, OperationType.WRITE, `leaderboard/${user.uid}`);
+      } catch {
+        // Non-fatal: avoid unhandled rejection while offline or unverified
+      }
     });
   }, [
     user,
@@ -665,31 +677,6 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({
     [attempts, customTags, linkedSheet, addCustomTag]
   );
 
-  const loadSampleData = useCallback(async () => {
-    const dayAgo = (n: number) => {
-      const d = new Date();
-      d.setDate(d.getDate() - n);
-      return formatLocalDate(d);
-    };
-
-    const samples: AttemptInput[] = [
-      { mode: 'gt', subjectId: 'full-gt', date: dayAgo(12), correct: 142, wrong: 132, skipped: 26, durationMinutes: 175, customTags: ['Paper II (Clinical)', 'Time Management'], errorFocus: 'Time Pressure', notes: 'GT #1 baseline — ran short in Paper II last 30 Qs' },
-      { mode: 'subject', subjectId: 'psm', date: dayAgo(10), correct: 28, wrong: 18, skipped: 4, durationMinutes: 45, customTags: ['Epidemiology & Study Design', 'Biostatistics'], errorFocus: 'Conceptual Gap', notes: 'Cohort vs case-control odds ratio confusion' },
-      { mode: 'subject', subjectId: 'pharmacology', date: dayAgo(9), correct: 24, wrong: 19, skipped: 7, durationMinutes: 42, customTags: ['Antimicrobials', 'Autonomic Drugs'], errorFocus: 'Fact Recall', notes: 'Beta-lactam spectrum & side effects' },
-      { mode: 'subject', subjectId: 'medicine', date: dayAgo(7), correct: 42, wrong: 15, skipped: 3, durationMinutes: 55, customTags: ['Cardiology & ECG', 'Nephrology'], errorFocus: 'Image / Clinical Vignette', notes: 'Strong on ACS management' },
-      { mode: 'gt', subjectId: 'full-gt', date: dayAgo(5), correct: 164, wrong: 120, skipped: 16, durationMinutes: 170, customTags: ['Paper I (Pre/Para)', 'Image-Based Questions'], errorFocus: 'Silly Mistake', notes: 'GT #2 crossed 150 pass mark' },
-      { mode: 'subject', subjectId: 'obg', date: dayAgo(4), correct: 36, wrong: 12, skipped: 2, durationMinutes: 40, customTags: ['Labor & Partogram', 'High-Risk Pregnancy'], errorFocus: 'None', notes: 'Partogram & eclampsia MgSO4 dose solid' },
-      { mode: 'subject', subjectId: 'surgery', date: dayAgo(3), correct: 34, wrong: 14, skipped: 2, durationMinutes: 44, customTags: ['Trauma & ATLS', 'GI & Hepatobiliary'], errorFocus: 'Fact Recall', notes: 'Revise Parkland formula & splenic trauma grades' },
-      { mode: 'subject', subjectId: 'anatomy', date: dayAgo(2), correct: 21, wrong: 19, skipped: 10, durationMinutes: 48, customTags: ['Cranial Nerves', 'Brachial Plexus'], errorFocus: 'Fact Recall', notes: 'Cavernous sinus relations & nerve lesions' },
-      { mode: 'subject', subjectId: 'pathology', date: dayAgo(1), correct: 39, wrong: 9, skipped: 2, durationMinutes: 36, customTags: ['Hematology', 'Renal Pathology'], errorFocus: 'None', notes: 'Nephritic vs nephrotic EM findings clear' },
-      { mode: 'gt', subjectId: 'full-gt', date: dayAgo(0), correct: 178, wrong: 112, skipped: 10, durationMinutes: 168, customTags: ['Paper II (Clinical)', 'Image-Based Questions'], errorFocus: 'Silly Mistake', notes: 'GT #3 — reduced skipped count to 10' },
-    ];
-
-    for (const s of samples) {
-      await addAttempt(s);
-    }
-  }, [addAttempt]);
-
   const clearAllLocalData = useCallback(async () => {
     setAttempts([]);
     setCustomTags([]);
@@ -732,7 +719,6 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({
         deleteCustomTag,
         updateSettings,
         importCsvAttempts,
-        loadSampleData,
         clearAllLocalData,
       }}
     >
