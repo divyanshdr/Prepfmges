@@ -1,11 +1,16 @@
-<div align="center">
+# PulsePrep FMGE
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+A 100% free, offline-first Progressive Web App (PWA) for FMGE aspirants to log daily Subject-Wise and 300-mark Grand Test (GT) MCQ attempts, track their Readiness Rate, analyze custom topic tags, get weak-area recommendations, set daily reminders, and sync directly with their own Google Spreadsheet.
 
-  <h1>Built with AI Studio</h2>
+## 100% Free Stack Breakdown
+- **Offline Storage ($0):** Browser IndexedDB stores all MCQ attempts, custom tags, and settings locally on your device.
+- **Spreadsheet Database ($0):** Connect your own Google Sheet (`Attempts`, `Tags`, `Settings` tabs) or import/export `.csv` files anytime.
+- **Analytics & Recommendations ($0):** Readiness score, graphs, and weak-area study recommendations run 100% locally in your browser with zero paid API or LLM calls.
+- **Hosting & Installable Web App ($0):** Deployable to GitHub Pages as a standalone Chrome / Android / iOS PWA.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
-
-  <a href="https://aistudio.google.com/apps">Start building</a>
-
-</div>
+## Deploy to GitHub Pages & Install in Chrome
+1. Push this repository to your GitHub account (`main` branch).
+2. In your GitHub repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+3. The included `.github/workflows/deploy.yml` workflow builds and publishes your app to `https://<your-username>.github.io/<repo-name>/`.
+4. (For Google Sheets sync on GitHub Pages) Add `<your-username>.github.io` under **Authentication → Settings → Authorized domains** in your Firebase Console.
+5. Open the published HTTPS URL in **Google Chrome** (Desktop or Android) and click **Install App** in the address bar or inside PulsePrep's **Setup** tab.

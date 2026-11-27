@@ -1,0 +1,6 @@
+{
+  "name": "PulsePrep FMGE",
+  "description": "FMGE daily MCQ attempt tracker, readiness rate analyzer, custom topic tagging, personalized weak-area study recommendations, peer leaderboard, daily reminders, and offline PWA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

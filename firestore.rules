@@ -1,0 +1,307 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimeString(val) {
+      return val is string && val.size() == 5 && val.matches('^\\d{2}:\\d{2}$');
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'userId',
+        'displayName',
+        'examSession',
+        'targetExamDate',
+        'dailyMcqGoal',
+        'reminderEnabled',
+        'reminderTime',
+        'leaderboardOptIn',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'displayName',
+        'examSession',
+        'targetExamDate',
+        'dailyMcqGoal',
+        'reminderEnabled',
+        'reminderTime',
+        'leaderboardOptIn',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.userId)
+      && data.userId == request.auth.uid
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+      && data.examSession is string && data.examSession.size() >= 2 && data.examSession.size() <= 40
+      && isValidDateString(data.targetExamDate)
+      && data.dailyMcqGoal is int && data.dailyMcqGoal >= 10 && data.dailyMcqGoal <= 1000
+      && data.reminderEnabled is bool
+      && isValidTimeString(data.reminderTime)
+      && data.leaderboardOptIn is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: McqAttempt
+    function isValidMcqAttempt(data) {
+      return data.keys().hasAll([
+        'userId',
+        'mode',
+        'subjectId',
+        'subjectName',
+        'date',
+        'correct',
+        'wrong',
+        'skipped',
+        'durationMinutes',
+        'customTags',
+        'errorFocus',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'mode',
+        'subjectId',
+        'subjectName',
+        'date',
+        'correct',
+        'wrong',
+        'skipped',
+        'durationMinutes',
+        'customTags',
+        'errorFocus',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.userId)
+      && data.userId == request.auth.uid
+      && data.mode is string && (data.mode == 'subject' || data.mode == 'gt')
+      && data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 48 && data.subjectId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 80
+      && isValidDateString(data.date)
+      && data.correct is int && data.correct >= 0 && data.correct <= 500
+      && data.wrong is int && data.wrong >= 0 && data.wrong <= 500
+      && data.skipped is int && data.skipped >= 0 && data.skipped <= 500
+      && (data.correct + data.wrong + data.skipped) >= 1
+      && (data.correct + data.wrong + data.skipped) <= 500
+      && data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 600
+      && data.customTags is list && data.customTags.size() <= 10
+      && (data.customTags.size() == 0 || (data.customTags[0] is string && data.customTags[0].size() >= 1 && data.customTags[0].size() <= 40))
+      && data.errorFocus is string && data.errorFocus.size() <= 40
+      && data.notes is string && data.notes.size() <= 500
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: CustomTag
+    function isValidCustomTag(data) {
+      return data.keys().hasAll(['userId', 'name', 'subjectId', 'createdAt'])
+      && data.keys().hasOnly(['userId', 'name', 'subjectId', 'createdAt'])
+      && isValidId(data.userId)
+      && data.userId == request.auth.uid
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+      && data.subjectId is string && data.subjectId.size() <= 48
+      && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: LeaderboardEntry (Zero PII)
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+        'userId',
+        'displayName',
+        'examSession',
+        'readinessScore',
+        'avgAccuracy',
+        'bestGtScore',
+        'totalMcqs',
+        'weeklyMcqs',
+        'streakDays',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'displayName',
+        'examSession',
+        'readinessScore',
+        'avgAccuracy',
+        'bestGtScore',
+        'totalMcqs',
+        'weeklyMcqs',
+        'streakDays',
+        'updatedAt'
+      ])
+      && isValidId(data.userId)
+      && data.userId == request.auth.uid
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+      && data.examSession is string && data.examSession.size() >= 2 && data.examSession.size() <= 40
+      && (data.readinessScore is int || data.readinessScore is float) && data.readinessScore >= 0 && data.readinessScore <= 100
+      && (data.avgAccuracy is int || data.avgAccuracy is float) && data.avgAccuracy >= 0 && data.avgAccuracy <= 100
+      && data.bestGtScore is int && data.bestGtScore >= 0 && data.bestGtScore <= 300
+      && data.totalMcqs is int && data.totalMcqs >= 0 && data.totalMcqs <= 1000000
+      && data.weeklyMcqs is int && data.weeklyMcqs >= 0 && data.weeklyMcqs <= 50000
+      && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650
+      && data.updatedAt is timestamp;
+    }
+
+    // Private User Profile
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'examSession',
+          'targetExamDate',
+          'dailyMcqGoal',
+          'reminderEnabled',
+          'reminderTime',
+          'leaderboardOptIn',
+          'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+
+      // Daily MCQ Attempts (Subcollection with Master Gate)
+      match /attempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(attemptId)
+          && isOwner(userId)
+          && isValidMcqAttempt(incoming())
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(attemptId)
+          && isOwner(userId)
+          && isValidMcqAttempt(incoming())
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'mode',
+            'subjectId',
+            'subjectName',
+            'date',
+            'correct',
+            'wrong',
+            'skipped',
+            'durationMinutes',
+            'customTags',
+            'errorFocus',
+            'notes',
+            'updatedAt'
+          ]);
+        allow delete: if isVerified() && isValidId(userId) && isValidId(attemptId) && isOwner(userId);
+      }
+
+      // Custom Topic Tags (Subcollection with Master Gate)
+      match /tags/{tagId} {
+        allow get: if isValidId(userId) && isValidId(tagId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(tagId)
+          && isOwner(userId)
+          && isValidCustomTag(incoming())
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time;
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(tagId)
+          && isOwner(userId)
+          && isValidCustomTag(incoming())
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'subjectId']);
+        allow delete: if isVerified() && isValidId(userId) && isValidId(tagId) && isOwner(userId);
+      }
+    }
+
+    // Opt-in Public FMGE Leaderboard (Zero PII)
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.readinessScore >= 0 && resource.data.readinessScore <= 100;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'examSession',
+          'readinessScore',
+          'avgAccuracy',
+          'bestGtScore',
+          'totalMcqs',
+          'weeklyMcqs',
+          'streakDays',
+          'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+  }
+}

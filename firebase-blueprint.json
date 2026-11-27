@@ -1,0 +1,251 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private aspirant profile, daily reminder schedule, and FMGE study goal settings.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "examSession": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "targetExamDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "dailyMcqGoal": {
+          "type": "number"
+        },
+        "reminderEnabled": {
+          "type": "boolean"
+        },
+        "reminderTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "leaderboardOptIn": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "examSession",
+        "targetExamDate",
+        "dailyMcqGoal",
+        "reminderEnabled",
+        "reminderTime",
+        "leaderboardOptIn",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "McqAttempt": {
+      "title": "McqAttempt",
+      "description": "A logged daily FMGE Subject-Wise or Grand Test MCQ attempt with correct, wrong, skipped counts and custom topic tags.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["subject", "gt"]
+        },
+        "subjectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "correct": {
+          "type": "number"
+        },
+        "wrong": {
+          "type": "number"
+        },
+        "skipped": {
+          "type": "number"
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "customTags": {
+          "type": "array"
+        },
+        "errorFocus": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "mode",
+        "subjectId",
+        "subjectName",
+        "date",
+        "correct",
+        "wrong",
+        "skipped",
+        "durationMinutes",
+        "customTags",
+        "errorFocus",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomTag": {
+      "title": "CustomTag",
+      "description": "User-defined custom topic tag for granular FMGE weak-spot tracking.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "subjectId": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "name", "subjectId", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public anonymized FMGE readiness leaderboard summary with zero PII.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "examSession": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "readinessScore": {
+          "type": "number"
+        },
+        "avgAccuracy": {
+          "type": "number"
+        },
+        "bestGtScore": {
+          "type": "number"
+        },
+        "totalMcqs": {
+          "type": "number"
+        },
+        "weeklyMcqs": {
+          "type": "number"
+        },
+        "streakDays": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "examSession",
+        "readinessScore",
+        "avgAccuracy",
+        "bestGtScore",
+        "totalMcqs",
+        "weeklyMcqs",
+        "streakDays",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user study preferences and reminder schedule, readable/writable only by the owning user."
+    },
+    "/users/{userId}/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/McqAttempt" },
+      "description": "Daily FMGE Subject-Wise and GT MCQ attempts owned by the user."
+    },
+    "/users/{userId}/tags/{tagId}": {
+      "schema": { "$ref": "#/entities/CustomTag" },
+      "description": "Custom topic tags owned by the user."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Opt-in public FMGE aspirant leaderboard entry containing only non-PII aggregate metrics."
+    }
+  }
+}
