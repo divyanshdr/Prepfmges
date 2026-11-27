@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUpFromLine,
   BookOpen,
+  Check,
   CheckCircle2,
   ChevronRight,
   ExternalLink,
@@ -18,7 +19,7 @@ import { motion } from 'motion/react';
 import { useStudyData } from '../context/StudyDataContext';
 import { getSubjectById } from '../data/fmgeSubjects';
 import { AttemptMode, McqAttempt } from '../types/fmge';
-import { DailyPerformanceChart, ReadinessPanel } from './Charts';
+import { DailyPerformanceChart, ReadinessPanel, WeeklyGoalChart } from './Charts';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface OverviewViewProps {
@@ -346,21 +347,164 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5"
         >
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>Streak & GT</span>
-            <Flame className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <span>Daily Streak</span>
+            <Flame
+              className={`w-4 h-4 ${
+                analytics.goalStreakDays > 0
+                  ? 'text-amber-500'
+                  : 'text-slate-400 dark:text-slate-500'
+              }`}
+            />
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
             <span className="font-mono text-2xl font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
-              {analytics.streakDays}d
+              {analytics.goalStreakDays}d
             </span>
             <span className="text-[11px] font-mono text-slate-600 dark:text-slate-300 tabular-nums">
-              {analytics.totalMcqs.toLocaleString()} Qs
+              Best {analytics.longestGoalStreakDays}d
             </span>
           </div>
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate">
-            Best GT: {analytics.bestGtScore > 0 ? `${analytics.bestGtScore}/300` : '—'}
+            {analytics.bestGtScore > 0
+              ? `Best GT: ${analytics.bestGtScore}/300`
+              : `${analytics.totalMcqs.toLocaleString()} Total Qs`}
           </p>
         </motion.div>
+      </div>
+
+      {/* Daily Streak Display + Weekly MCQ Chart */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, delay: 0.04, ease: EASE_OUT }}
+          className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                Daily Streak
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Consecutive days meeting your {dailyGoal}-MCQ goal
+              </p>
+            </div>
+            <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-100 dark:border-amber-900 flex items-center justify-center shrink-0">
+              <Flame
+                className={`w-4.5 h-4.5 ${
+                  analytics.goalStreakDays > 0
+                    ? 'text-amber-500'
+                    : 'text-slate-400 dark:text-slate-500'
+                }`}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-mono text-4xl font-bold tracking-tight text-slate-900 dark:text-slate-100 tabular-nums">
+                {analytics.goalStreakDays}
+              </span>
+              <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                {analytics.goalStreakDays === 1 ? 'consecutive day' : 'consecutive days'}
+              </span>
+            </div>
+
+            <p
+              className={`text-xs font-medium ${
+                goalReached
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              {goalReached
+                ? `Today's ${dailyGoal}-MCQ goal is complete${analytics.goalStreakDays > 0 ? ' — streak secured!' : '!'}`
+                : `${Math.max(0, dailyGoal - analytics.todayMcqs)} more MCQs today to ${analytics.goalStreakDays > 0 ? `reach ${analytics.goalStreakDays + 1}d streak` : 'start a 1d goal streak'}`}
+            </p>
+          </div>
+
+          {/* 7-Day Goal Check-In Calendar Strip */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <span>Last 7 Days Goal Check-In</span>
+              <span className="font-mono tabular-nums">
+                {analytics.weeklyGoalDaysHit}/7 hit
+              </span>
+            </div>
+            <div className="grid grid-cols-7 gap-1.5">
+              {analytics.weeklyDays.map((day) => (
+                <div
+                  key={day.date}
+                  title={`${day.shortDate}: ${day.total} / ${dailyGoal} MCQs`}
+                  className={`rounded-xl border px-1 py-2 flex flex-col items-center gap-1.5 transition-colors ${
+                    day.goalMet
+                      ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/30'
+                      : day.total > 0
+                        ? 'border-amber-200 dark:border-amber-900 bg-amber-50/50 dark:bg-amber-950/20'
+                        : 'border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30'
+                  }`}
+                >
+                  <span className="text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate max-w-full">
+                    {day.weekday === 'Today' ? 'Today' : day.weekday.slice(0, 2)}
+                  </span>
+                  <div
+                    className={`w-6 h-6 rounded-lg flex items-center justify-center ${
+                      day.goalMet
+                        ? 'bg-emerald-600 text-white'
+                        : day.total > 0
+                          ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300'
+                          : 'bg-slate-200/70 dark:bg-slate-800 text-slate-400 dark:text-slate-500'
+                    }`}
+                  >
+                    {day.goalMet ? (
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                    ) : (
+                      <span className="font-mono text-[9px] font-semibold tabular-nums">
+                        {day.total > 0 ? `${day.goalPercent}%` : '—'}
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[10px] text-slate-600 dark:text-slate-300 tabular-nums">
+                    {day.total > 0 ? day.total : '0'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+            <div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Best Streak</div>
+              <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                {analytics.longestGoalStreakDays}d
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Any Study</div>
+              <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                {analytics.streakDays}d
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Weekly Avg</div>
+              <div className="font-mono font-semibold text-teal-700 dark:text-teal-400 tabular-nums">
+                {Math.round(analytics.weeklyMcqs / 7)}/d
+              </div>
+            </div>
+          </div>
+        </motion.div>
+
+        <div className="lg:col-span-7 flex flex-col">
+          <WeeklyGoalChart
+            weeklyDays={analytics.weeklyDays}
+            dailyMcqGoal={dailyGoal}
+            weeklyMcqs={analytics.weeklyMcqs}
+            prevWeekMcqs={analytics.prevWeekMcqs}
+            weeklyMinutes={analytics.weeklyMinutes}
+            weeklyNetPercent={analytics.weeklyNetPercent}
+            weeklyGoalDaysHit={analytics.weeklyGoalDaysHit}
+          />
+        </div>
       </div>
 
       {/* Primary Visual Analytics Split */}

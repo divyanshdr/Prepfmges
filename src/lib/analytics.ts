@@ -14,6 +14,7 @@ import {
   SubjectStats,
   TagStats,
   UserSettings,
+  WeeklyDayPoint,
 } from '../types/fmge';
 
 export function formatLocalDate(d: Date): string {
@@ -57,6 +58,63 @@ export function calculateStreak(attempts: McqAttempt[]): number {
   return streak;
 }
 
+export function calculateGoalStreakMetrics(
+  attempts: McqAttempt[],
+  dailyMcqGoal: number
+): { currentGoalStreak: number; longestGoalStreak: number } {
+  if (attempts.length === 0) {
+    return { currentGoalStreak: 0, longestGoalStreak: 0 };
+  }
+  const goal = Math.max(1, dailyMcqGoal);
+  const dailyTotals = new Map<string, number>();
+  for (const a of attempts) {
+    const q = a.correct + a.wrong + a.skipped;
+    dailyTotals.set(a.date, (dailyTotals.get(a.date) ?? 0) + q);
+  }
+
+  const goalDates = new Set<string>();
+  for (const [date, total] of dailyTotals.entries()) {
+    if (total >= goal) {
+      goalDates.add(date);
+    }
+  }
+
+  if (goalDates.size === 0) {
+    return { currentGoalStreak: 0, longestGoalStreak: 0 };
+  }
+
+  const today = getTodayStr();
+  const yesterdayDate = new Date();
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yesterday = formatLocalDate(yesterdayDate);
+
+  let currentGoalStreak = 0;
+  const startStr = goalDates.has(today) ? today : goalDates.has(yesterday) ? yesterday : '';
+  if (startStr) {
+    const cursor = new Date(`${startStr}T00:00:00`);
+    while (goalDates.has(formatLocalDate(cursor))) {
+      currentGoalStreak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+  }
+
+  const sortedGoalDates = Array.from(goalDates).sort((a, b) => a.localeCompare(b));
+  let longestGoalStreak = 0;
+  let running = 0;
+  let prevDate = '';
+  for (const d of sortedGoalDates) {
+    if (prevDate && daysBetween(prevDate, d) === 1) {
+      running += 1;
+    } else {
+      running = 1;
+    }
+    if (running > longestGoalStreak) longestGoalStreak = running;
+    prevDate = d;
+  }
+
+  return { currentGoalStreak, longestGoalStreak };
+}
+
 export function computeAnalytics(
   attempts: McqAttempt[],
   settings: UserSettings,
@@ -75,6 +133,9 @@ export function computeAnalytics(
   let totalWrong = 0;
   let totalSkipped = 0;
   let weeklyMcqs = 0;
+  let weeklyCorrect = 0;
+  let weeklyMinutes = 0;
+  let prevWeekMcqs = 0;
   let todayMcqs = 0;
   let twoWeekMcqs = 0;
 
@@ -87,7 +148,13 @@ export function computeAnalytics(
     totalWrong += a.wrong;
     totalSkipped += a.skipped;
 
-    if (a.date >= weekCutoff) weeklyMcqs += qTotal;
+    if (a.date >= weekCutoff) {
+      weeklyMcqs += qTotal;
+      weeklyCorrect += a.correct;
+      weeklyMinutes += a.durationMinutes || 0;
+    } else if (a.date >= twoWeekCutoff) {
+      prevWeekMcqs += qTotal;
+    }
     if (a.date === today) todayMcqs += qTotal;
     if (a.date >= twoWeekCutoff) twoWeekMcqs += qTotal;
 
@@ -109,7 +176,10 @@ export function computeAnalytics(
   const overallRawAccuracy = totalAttempted > 0 ? (totalCorrect / totalAttempted) * 100 : 0;
   const overallNetPercent = totalMcqs > 0 ? (totalCorrect / totalMcqs) * 100 : 0;
   const overallSkipRate = totalMcqs > 0 ? (totalSkipped / totalMcqs) * 100 : 0;
+  const weeklyNetPercent = weeklyMcqs > 0 ? (weeklyCorrect / weeklyMcqs) * 100 : 0;
   const streakDays = calculateStreak(attempts);
+  const { currentGoalStreak: goalStreakDays, longestGoalStreak: longestGoalStreakDays } =
+    calculateGoalStreakMetrics(attempts, settings.dailyMcqGoal);
 
   // GT metrics (normalize to /300 scale if custom GT count logged, otherwise exact score)
   const sortedGt = [...gtAttempts].sort((a, b) => a.date.localeCompare(b.date));
@@ -289,6 +359,49 @@ export function computeAnalytics(
     });
   }
 
+  // Rolling 7-day Weekly Breakdown against Daily Goal
+  const goalTarget = Math.max(1, settings.dailyMcqGoal);
+  const weeklyDays: WeeklyDayPoint[] = [];
+  let weeklyGoalDaysHit = 0;
+  for (let i = 6; i >= 0; i -= 1) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const iso = formatLocalDate(d);
+    const weekday = i === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' });
+    const shortDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const rows = dailyMap.get(iso) ?? [];
+
+    let correct = 0;
+    let wrong = 0;
+    let skipped = 0;
+    let durationMinutes = 0;
+    for (const r of rows) {
+      correct += r.correct;
+      wrong += r.wrong;
+      skipped += r.skipped;
+      durationMinutes += r.durationMinutes || 0;
+    }
+
+    const total = correct + wrong + skipped;
+    const netPercent = total > 0 ? (correct / total) * 100 : 0;
+    const goalMet = total >= goalTarget;
+    if (goalMet) weeklyGoalDaysHit += 1;
+
+    weeklyDays.push({
+      date: iso,
+      weekday,
+      shortDate,
+      correct,
+      wrong,
+      skipped,
+      total,
+      netPercent,
+      durationMinutes,
+      goalMet,
+      goalPercent: Math.min(100, Math.round((total / goalTarget) * 100)),
+    });
+  }
+
   // Readiness Rate Calculation (Transparent 3-pillar formula)
   const testedSubjects = subjectStats.filter((s) => s.total > 0);
   const testedWeightage = testedSubjects.reduce((acc, s) => acc + s.subject.examWeightage, 0);
@@ -402,8 +515,15 @@ export function computeAnalytics(
     overallNetPercent,
     overallSkipRate,
     weeklyMcqs,
+    prevWeekMcqs,
+    weeklyMinutes,
+    weeklyNetPercent,
+    weeklyGoalDaysHit,
     todayMcqs,
     streakDays,
+    goalStreakDays,
+    longestGoalStreakDays,
+    weeklyDays,
     gtCount: gtAttempts.length,
     bestGtScore,
     latestGtScore,

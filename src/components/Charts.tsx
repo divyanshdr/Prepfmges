@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
-import { DailySeriesPoint, McqAttempt, ReadinessBreakdown, SubjectStats } from '../types/fmge';
+import {
+  DailySeriesPoint,
+  McqAttempt,
+  ReadinessBreakdown,
+  SubjectStats,
+  WeeklyDayPoint,
+} from '../types/fmge';
 import { FMGE_PASSING_SCORE, FMGE_TOTAL_MARKS } from '../data/fmgeSubjects';
 
 export const ReadinessPanel: React.FC<{
@@ -663,3 +669,276 @@ export const SubjectMasteryBars: React.FC<{
     </div>
   );
 };
+
+export const WeeklyGoalChart: React.FC<{
+  weeklyDays: WeeklyDayPoint[];
+  dailyMcqGoal: number;
+  weeklyMcqs: number;
+  prevWeekMcqs: number;
+  weeklyMinutes: number;
+  weeklyNetPercent: number;
+  weeklyGoalDaysHit: number;
+}> = ({
+  weeklyDays,
+  dailyMcqGoal,
+  weeklyMcqs,
+  prevWeekMcqs,
+  weeklyMinutes,
+  weeklyNetPercent,
+  weeklyGoalDaysHit,
+}) => {
+  const [selectedIdx, setSelectedIdx] = useState<number>(Math.max(0, weeklyDays.length - 1));
+  const selectedDay = weeklyDays[selectedIdx] ?? weeklyDays[weeklyDays.length - 1];
+
+  const width = 560;
+  const height = 210;
+  const padLeft = 40;
+  const padRight = 16;
+  const padTop = 22;
+  const padBottom = 30;
+  const innerW = width - padLeft - padRight;
+  const innerH = height - padTop - padBottom;
+
+  const maxY = Math.max(dailyMcqGoal * 1.15, 60, ...weeklyDays.map((d) => d.total));
+  const slotW = innerW / Math.max(1, weeklyDays.length);
+  const barW = Math.min(34, slotW * 0.56);
+  const goalLineY = padTop + innerH - (dailyMcqGoal / maxY) * innerH;
+
+  const weekDiff = weeklyMcqs - prevWeekMcqs;
+  const weekDiffLabel =
+    prevWeekMcqs === 0
+      ? weeklyMcqs > 0
+        ? `+${weeklyMcqs} this week`
+        : 'Baseline week'
+      : `${weekDiff >= 0 ? '+' : ''}${weekDiff} vs prev 7d`;
+
+  const hours = Math.floor(weeklyMinutes / 60);
+  const mins = weeklyMinutes % 60;
+  const timeLabel = weeklyMinutes === 0 ? '—' : hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+
+  return (
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 flex flex-col justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            Weekly MCQ Chart (Last 7 Days)
+          </h3>
+          {selectedDay && (
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              {selectedDay.weekday} ({selectedDay.shortDate}):{' '}
+              <span className="text-slate-800 dark:text-slate-200 font-semibold">
+                {selectedDay.total} Qs
+              </span>{' '}
+              ({selectedDay.correct}C / {selectedDay.wrong}W / {selectedDay.skipped}S) ·{' '}
+              {selectedDay.total > 0 ? `${selectedDay.netPercent.toFixed(1)}%` : '—'}
+              {selectedDay.goalMet ? ' · Goal Hit' : ''}
+            </p>
+          )}
+        </div>
+
+        <span className="text-xs font-mono font-medium text-teal-700 dark:text-teal-400 tabular-nums">
+          Goal: {dailyMcqGoal}/day
+        </span>
+      </div>
+
+      <div className="w-full overflow-x-auto">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="w-full min-w-[360px] h-52 select-none"
+          role="img"
+          aria-label="Weekly 7-day MCQ volume chart"
+        >
+          {[0, 0.5, 1].map((t) => {
+            const y = padTop + innerH - t * innerH;
+            return (
+              <g key={t}>
+                <line
+                  x1={padLeft}
+                  y1={y}
+                  x2={width - padRight}
+                  y2={y}
+                  stroke="currentColor"
+                  className="text-slate-100 dark:text-slate-800"
+                  strokeWidth="1"
+                />
+                <text
+                  x={padLeft - 6}
+                  y={y + 3.5}
+                  textAnchor="end"
+                  className="fill-slate-400 dark:fill-slate-500 text-[10px] font-mono"
+                >
+                  {Math.round(t * maxY)}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Daily Goal Target Benchmark Line */}
+          <line
+            x1={padLeft}
+            y1={goalLineY}
+            x2={width - padRight}
+            y2={goalLineY}
+            strokeDasharray="4 4"
+            strokeWidth="1.5"
+            className="stroke-emerald-600/80 dark:stroke-emerald-400/80"
+          />
+          <text
+            x={width - padRight}
+            y={Math.max(12, goalLineY - 5)}
+            textAnchor="end"
+            className="fill-emerald-700 dark:fill-emerald-400 text-[10px] font-medium"
+          >
+            {dailyMcqGoal} Daily Goal
+          </text>
+
+          {weeklyDays.map((d, idx) => {
+            const xCenter = padLeft + idx * slotW + slotW / 2;
+            const x = xCenter - barW / 2;
+            const hTotal = (d.total / maxY) * innerH;
+            const hCorrect = (d.correct / maxY) * innerH;
+            const hWrong = (d.wrong / maxY) * innerH;
+            const hSkipped = (d.skipped / maxY) * innerH;
+
+            const ySkipped = padTop + innerH - hTotal;
+            const yWrong = ySkipped + hSkipped;
+            const yCorrect = yWrong + hWrong;
+            const isSelected = idx === selectedIdx;
+
+            return (
+              <g
+                key={d.date}
+                onMouseEnter={() => setSelectedIdx(idx)}
+                onClick={() => setSelectedIdx(idx)}
+                className="cursor-pointer"
+              >
+                <rect
+                  x={padLeft + idx * slotW}
+                  y={padTop}
+                  width={slotW}
+                  height={innerH + padBottom}
+                  fill="transparent"
+                />
+                {isSelected && (
+                  <rect
+                    x={x - 4}
+                    y={padTop}
+                    width={barW + 8}
+                    height={innerH}
+                    rx={6}
+                    className="fill-slate-100/70 dark:fill-slate-800/50"
+                  />
+                )}
+
+                {d.total === 0 ? (
+                  <rect
+                    x={x}
+                    y={padTop + innerH - 3}
+                    width={barW}
+                    height={3}
+                    rx={1.5}
+                    className="fill-slate-200 dark:fill-slate-700"
+                  />
+                ) : (
+                  <>
+                    {hSkipped > 0 && (
+                      <rect
+                        x={x}
+                        y={ySkipped}
+                        width={barW}
+                        height={hSkipped}
+                        rx={2}
+                        className="fill-amber-400 dark:fill-amber-500"
+                      />
+                    )}
+                    {hWrong > 0 && (
+                      <rect
+                        x={x}
+                        y={yWrong}
+                        width={barW}
+                        height={hWrong}
+                        className="fill-rose-500"
+                      />
+                    )}
+                    {hCorrect > 0 && (
+                      <rect
+                        x={x}
+                        y={yCorrect}
+                        width={barW}
+                        height={hCorrect}
+                        rx={2}
+                        className="fill-teal-600 dark:fill-teal-500"
+                      />
+                    )}
+                    {d.goalMet && (
+                      <circle
+                        cx={xCenter}
+                        cy={Math.max(10, ySkipped - 7)}
+                        r={3.5}
+                        className="fill-emerald-600 dark:fill-emerald-400"
+                      />
+                    )}
+                  </>
+                )}
+
+                <text
+                  x={xCenter}
+                  y={height - 8}
+                  textAnchor="middle"
+                  className={`text-[10px] font-mono ${
+                    isSelected
+                      ? 'fill-slate-900 dark:fill-slate-100 font-semibold'
+                      : 'fill-slate-400 dark:fill-slate-500'
+                  }`}
+                >
+                  {d.weekday}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      {/* Weekly Snapshot Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">7-Day Total</div>
+          <div className="font-mono text-sm font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+            {weeklyMcqs.toLocaleString()} Qs
+          </div>
+          <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+            {weekDiffLabel}
+          </div>
+        </div>
+        <div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">Weekly Net %</div>
+          <div className="font-mono text-sm font-semibold text-teal-700 dark:text-teal-400 tabular-nums">
+            {weeklyMcqs > 0 ? `${weeklyNetPercent.toFixed(1)}%` : '—'}
+          </div>
+          <div className="text-[10px] text-slate-500 dark:text-slate-400">
+            7-day average
+          </div>
+        </div>
+        <div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">Goal Days Hit</div>
+          <div className="font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+            {weeklyGoalDaysHit} / 7
+          </div>
+          <div className="text-[10px] text-slate-500 dark:text-slate-400">
+            ≥ {dailyMcqGoal} MCQs/day
+          </div>
+        </div>
+        <div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">Study Time</div>
+          <div className="font-mono text-sm font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+            {timeLabel}
+          </div>
+          <div className="text-[10px] text-slate-500 dark:text-slate-400">
+            Logged this week
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+

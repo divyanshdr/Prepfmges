@@ -133,6 +133,20 @@ export interface RecommendationItem {
   metricLabel: string;
 }
 
+export interface WeeklyDayPoint {
+  date: string;
+  weekday: string;
+  shortDate: string;
+  correct: number;
+  wrong: number;
+  skipped: number;
+  total: number;
+  netPercent: number;
+  durationMinutes: number;
+  goalMet: boolean;
+  goalPercent: number;
+}
+
 export interface AnalyticsSummary {
   totalMcqs: number;
   totalCorrect: number;
@@ -142,8 +156,15 @@ export interface AnalyticsSummary {
   overallNetPercent: number;
   overallSkipRate: number;
   weeklyMcqs: number;
+  prevWeekMcqs: number;
+  weeklyMinutes: number;
+  weeklyNetPercent: number;
+  weeklyGoalDaysHit: number;
   todayMcqs: number;
   streakDays: number;
+  goalStreakDays: number;
+  longestGoalStreakDays: number;
+  weeklyDays: WeeklyDayPoint[];
   gtCount: number;
   bestGtScore: number;
   latestGtScore: number | null;
@@ -155,3 +176,4 @@ export interface AnalyticsSummary {
   recommendations: RecommendationItem[];
   errorBreakdown: { label: ErrorFocusType; count: number; totalMcqs: number }[];
 }
+
