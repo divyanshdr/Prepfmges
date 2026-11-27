@@ -10,13 +10,19 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AttemptModal } from './components/AttemptModal';
+import { BrandLogo } from './components/BrandLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { LeaderboardView } from './components/LeaderboardView';
 import { LogAndSpreadsheetView } from './components/LogAndSpreadsheetView';
 import { OverviewView } from './components/OverviewView';
-import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import {
+  ChromeInstallBanner,
+  OfflineIndicator,
+  PWAInstallButton,
+} from './components/PWAInstallButton';
 import { RemindersAndSettingsView } from './components/RemindersAndSettingsView';
+import { StartPage } from './components/StartPage';
 import { SubjectsAndTagsView } from './components/SubjectsAndTagsView';
 import { StudyDataProvider, useStudyData } from './context/StudyDataContext';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
@@ -49,6 +55,10 @@ const AppShell: React.FC = () => {
   const isOnline = useOnlineStatus();
 
   const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [showStartPage, setShowStartPage] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return localStorage.getItem('pulseprep-skip-start') !== 'true';
+  });
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<AttemptMode>('subject');
   const [modalSubjectId, setModalSubjectId] = useState<string | undefined>(undefined);
@@ -106,21 +116,35 @@ const AppShell: React.FC = () => {
 
   const activeNav = NAV_ITEMS.find((n) => n.id === activeTab) ?? NAV_ITEMS[0];
 
+  if (showStartPage) {
+    return (
+      <>
+        <StartPage
+          onEnterDashboard={(skipFuture) => {
+            if (typeof skipFuture === 'boolean') {
+              localStorage.setItem('pulseprep-skip-start', skipFuture ? 'true' : 'false');
+            }
+            setShowStartPage(false);
+          }}
+        />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       {/* Desktop Sidebar (240px) */}
       <aside className="hidden lg:flex lg:w-60 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-        <div className="h-16 px-6 flex items-center border-b border-slate-200 dark:border-slate-800">
-          <a
-            href="#overview"
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveTab('overview');
-            }}
-            className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
+        <div className="h-16 px-5 flex items-center border-b border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={() => setShowStartPage(true)}
+            title="Open PulsePrep Start Page"
+            className="text-left focus:outline-none"
           >
-            PulsePrep FMGE
-          </a>
+            <BrandLogo size="sm" showText />
+          </button>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Primary Navigation">
@@ -202,9 +226,17 @@ const AppShell: React.FC = () => {
         {/* Compact Sticky Top Bar */}
         <header className="h-[52px] lg:h-16 sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4 sm:gap-8">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="lg:hidden text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0">
-              PulsePrep
-            </span>
+            <button
+              type="button"
+              onClick={() => setShowStartPage(true)}
+              aria-label="Open PulsePrep Start Page"
+              className="lg:hidden inline-flex items-center gap-2 shrink-0"
+            >
+              <BrandLogo size="sm" />
+              <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                PulsePrep
+              </span>
+            </button>
             <span className="lg:hidden text-slate-300 dark:text-slate-700" aria-hidden="true">
               /
             </span>
@@ -262,6 +294,7 @@ const AppShell: React.FC = () => {
         </header>
 
         <main className="flex-1 max-w-[1200px] w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6">
+          <ChromeInstallBanner />
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
