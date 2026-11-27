@@ -284,7 +284,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               {analytics.readiness.score}%
             </span>
             <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400 truncate">
-              {attempts.length === 0 ? 'Ready' : analytics.readiness.tier}
+              {attempts.length === 0 ? 'Awaiting' : analytics.readiness.tier}
             </span>
           </div>
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums truncate">

@@ -20,13 +20,15 @@ export const ReadinessPanel: React.FC<{
   const offset = circumference - (readiness.score / 100) * circumference;
 
   const tierTone =
-    readiness.tier === 'Exam Ready'
-      ? 'text-emerald-700 dark:text-emerald-400'
-      : readiness.tier === 'On Track'
-        ? 'text-teal-700 dark:text-teal-400'
-        : readiness.tier === 'Building Base'
-          ? 'text-amber-700 dark:text-amber-400'
-          : 'text-rose-700 dark:text-rose-400';
+    totalMcqs === 0
+      ? 'text-slate-500 dark:text-slate-400'
+      : readiness.tier === 'Exam Ready'
+        ? 'text-emerald-700 dark:text-emerald-400'
+        : readiness.tier === 'On Track'
+          ? 'text-teal-700 dark:text-teal-400'
+          : readiness.tier === 'Building Base'
+            ? 'text-amber-700 dark:text-amber-400'
+            : 'text-rose-700 dark:text-rose-400';
 
   const ringStroke =
     readiness.tier === 'Exam Ready'
@@ -37,21 +39,44 @@ export const ReadinessPanel: React.FC<{
           ? 'stroke-amber-600 dark:stroke-amber-400'
           : 'stroke-rose-600 dark:stroke-rose-400';
 
+  const gtWeight = readiness.hasGtData ? (readiness.hasSubjectData ? 42 : 78) : 0;
+  const subjWeight = readiness.hasSubjectData ? (readiness.hasGtData ? 38 : 65) : 0;
+  const paceWeight =
+    totalMcqs === 0 ? 0 : readiness.hasGtData ? (readiness.hasSubjectData ? 20 : 22) : 35;
+
+  const passDelta = readiness.projectedGtScore - FMGE_PASSING_SCORE;
+  const passDeltaText =
+    totalMcqs === 0
+      ? 'Target 150/300'
+      : passDelta >= 0
+        ? `+${passDelta} above pass`
+        : `${Math.abs(passDelta)} marks to pass`;
+
   const pillars = [
     {
-      label: readiness.hasGtData ? 'Grand Test Trajectory' : 'Estimated GT Benchmark',
-      value: readiness.gtComponent,
-      detail: readiness.hasGtData ? '42% weight' : 'Log a GT to calibrate',
+      label: 'Grand Test Trajectory',
+      value: readiness.hasGtData ? readiness.gtComponent : 0,
+      display: readiness.hasGtData ? `${readiness.gtComponent}%` : '—',
+      detail: readiness.hasGtData
+        ? `${gtWeight}% weight · Recent GTs vs 150 pass mark`
+        : 'Log a 300-MCQ GT to calibrate',
     },
     {
       label: 'Weighted Subject Mastery',
-      value: readiness.subjectComponent,
-      detail: `${readiness.coveragePercent}% of 300-mark syllabus mapped`,
+      value: readiness.hasSubjectData ? readiness.subjectComponent : 0,
+      display: readiness.hasSubjectData ? `${readiness.subjectComponent}%` : '—',
+      detail: readiness.hasSubjectData
+        ? `${subjWeight}% weight · ${readiness.coveragePercent}% of 300m syllabus`
+        : 'Log subject drills to map topic gaps',
     },
     {
-      label: '14-Day Pace & Streak',
+      label: 'Pace & Study Streak',
       value: readiness.consistencyComponent,
-      detail: '20% weight',
+      display: totalMcqs > 0 ? `${readiness.consistencyComponent}%` : '—',
+      detail:
+        totalMcqs > 0
+          ? `${paceWeight}% weight · Active volume & streak`
+          : 'Active pace builds as you log',
     },
   ];
 
@@ -62,8 +87,8 @@ export const ReadinessPanel: React.FC<{
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             FMGE Readiness Rate
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Composite score vs 150/300 passing benchmark
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+            {passDeltaText} · 150/{FMGE_TOTAL_MARKS} benchmark
           </p>
         </div>
         <span className={`text-xs font-semibold tabular-nums ${tierTone}`}>
@@ -82,19 +107,21 @@ export const ReadinessPanel: React.FC<{
               strokeWidth="10"
               className="stroke-slate-100 dark:stroke-slate-800"
             />
-            <motion.circle
-              cx="70"
-              cy="70"
-              r={radius}
-              fill="none"
-              strokeWidth="10"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              initial={{ strokeDashoffset: circumference }}
-              animate={{ strokeDashoffset: offset }}
-              transition={{ duration: 0.7, ease: CHART_EASE }}
-              className={ringStroke}
-            />
+            {readiness.score > 0 && (
+              <motion.circle
+                cx="70"
+                cy="70"
+                r={radius}
+                fill="none"
+                strokeWidth="10"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                initial={{ strokeDashoffset: circumference }}
+                animate={{ strokeDashoffset: offset }}
+                transition={{ duration: 0.7, ease: CHART_EASE }}
+                className={ringStroke}
+              />
+            )}
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
             <span className="font-mono text-3xl font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
@@ -112,7 +139,7 @@ export const ReadinessPanel: React.FC<{
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-slate-700 dark:text-slate-200">{p.label}</span>
                 <span className="font-mono font-medium text-slate-900 dark:text-slate-100 tabular-nums">
-                  {p.value}%
+                  {p.display}
                 </span>
               </div>
               <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">

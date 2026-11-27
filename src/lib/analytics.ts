@@ -404,79 +404,99 @@ export function computeAnalytics(
 
   // Readiness Rate Calculation (Transparent 3-pillar formula)
   const testedSubjects = subjectStats.filter((s) => s.total > 0);
+  const hasSubjectData = testedSubjects.length > 0;
   const testedWeightage = testedSubjects.reduce((acc, s) => acc + s.subject.examWeightage, 0);
   const coveragePercent = (testedWeightage / FMGE_TOTAL_MARKS) * 100;
 
   let weightedSubjectSum = 0;
   for (const s of testedSubjects) {
-    // Confidence damping for very small sample sizes (< 25 MCQs)
-    const confidence = clamp(s.total / 25, 0.4, 1);
-    const adjustedScore = s.netPercent * confidence + 40 * (1 - confidence);
+    // Bayesian confidence damping for small sample sizes (< 25 MCQs)
+    const confidence = clamp(s.total / 25, 0.35, 1);
+    const adjustedScore = s.netPercent * confidence + 45 * (1 - confidence);
     weightedSubjectSum += adjustedScore * s.subject.examWeightage;
   }
   const rawSubjectComponent = testedWeightage > 0 ? weightedSubjectSum / testedWeightage : 0;
-  // Blend subject mastery with syllabus coverage
-  const subjectComponent = clamp(
-    rawSubjectComponent * 0.78 + coveragePercent * 0.22,
-    0,
-    100
-  );
+  // Scale weighted subject accuracy by syllabus coverage without awarding phantom base points at 0% accuracy
+  const subjectComponent = hasSubjectData
+    ? clamp(rawSubjectComponent * (0.72 + 0.28 * (coveragePercent / 100)), 0, 100)
+    : 0;
 
-  // GT Component (recent 3 GTs weighted more heavily, mapped against 150 pass mark & 210 mastery mark)
+  // GT Component (recent 3 GTs weighted toward latest, mapped against 150 pass mark & 210 mastery mark)
   const hasGtData = gtScores.length > 0;
   let gtComponent = 0;
+  let recentGtWeighted = 0;
   if (hasGtData) {
     const recent3 = gtScores.slice(-3);
-    const avgRecentGt = recent3.reduce((a, b) => a + b, 0) / recent3.length;
+    const weights = recent3.map((_, i) => 1 + i * 0.25);
+    const weightSum = weights.reduce((a, b) => a + b, 0);
+    recentGtWeighted =
+      recent3.reduce((acc, score, i) => acc + score * weights[i], 0) / weightSum;
+
     // Map 0..150 -> 0..55, 150..210 -> 55..92, 210..300 -> 92..100
-    if (avgRecentGt <= FMGE_PASSING_SCORE) {
-      gtComponent = (avgRecentGt / FMGE_PASSING_SCORE) * 55;
-    } else if (avgRecentGt <= 210) {
-      gtComponent = 55 + ((avgRecentGt - FMGE_PASSING_SCORE) / 60) * 37;
+    if (recentGtWeighted <= FMGE_PASSING_SCORE) {
+      gtComponent = (recentGtWeighted / FMGE_PASSING_SCORE) * 55;
+    } else if (recentGtWeighted <= 210) {
+      gtComponent = 55 + ((recentGtWeighted - FMGE_PASSING_SCORE) / 60) * 37;
     } else {
-      gtComponent = 92 + ((avgRecentGt - 210) / 90) * 8;
+      gtComponent = 92 + ((recentGtWeighted - 210) / 90) * 8;
     }
     gtComponent = clamp(gtComponent, 0, 100);
-  } else {
-    gtComponent = clamp(overallNetPercent * 0.85, 0, 100);
   }
 
-  // Consistency & Volume Component (14-day pace vs goal + streak)
-  const target14 = Math.max(settings.dailyMcqGoal * 14, 140);
-  const volumeScore = clamp((twoWeekMcqs / target14) * 75, 0, 75);
-  const streakBonus = clamp(streakDays * 2.5, 0, 25);
+  // Consistency & Volume Component (paced over active study window 5..14 days + streak bonus)
+  let earliestDate = today;
+  for (const a of attempts) {
+    if (a.date && a.date < earliestDate) earliestDate = a.date;
+  }
+  const activeSpanDays = clamp(daysBetween(earliestDate, today) + 1, 5, 14);
+  const spanTarget = Math.max(settings.dailyMcqGoal * activeSpanDays, 50 * activeSpanDays);
+  const volumeScore = clamp((twoWeekMcqs / spanTarget) * 75, 0, 75);
+  const streakBonus = clamp(Math.max(streakDays, goalStreakDays) * 2.5, 0, 25);
   const consistencyComponent = totalMcqs > 0 ? clamp(volumeScore + streakBonus, 0, 100) : 0;
 
-  const readinessScore =
-    totalMcqs === 0
-      ? 0
-      : Math.round(
-          clamp(
-            hasGtData
-              ? gtComponent * 0.42 + subjectComponent * 0.38 + consistencyComponent * 0.2
-              : subjectComponent * 0.65 + consistencyComponent * 0.35,
-            0,
-            100
-          )
-        );
+  // Dynamic pillar weighting depending on whether GT, Subject drills, or both are logged
+  let rawReadiness = 0;
+  if (totalMcqs > 0) {
+    if (hasGtData && hasSubjectData) {
+      rawReadiness = gtComponent * 0.42 + subjectComponent * 0.38 + consistencyComponent * 0.2;
+    } else if (hasGtData) {
+      // Full-syllabus GT already covers all 19 subjects; don't penalize 38% for missing subject drills
+      rawReadiness = gtComponent * 0.78 + consistencyComponent * 0.22;
+    } else if (hasSubjectData) {
+      rawReadiness = subjectComponent * 0.65 + consistencyComponent * 0.35;
+    } else {
+      rawReadiness = consistencyComponent;
+    }
+  }
+
+  const readinessScore = Math.round(clamp(rawReadiness, 0, 100));
 
   let tier: ReadinessTier = 'Needs Focus';
   if (readinessScore >= 75) tier = 'Exam Ready';
   else if (readinessScore >= 60) tier = 'On Track';
   else if (readinessScore >= 40) tier = 'Building Base';
 
-  const projectedGtScore =
-    totalMcqs === 0
-      ? 0
-      : hasGtData && latestGtScore !== null
-        ? Math.round(
-            clamp(
-              latestGtScore * 0.55 + ((subjectComponent / 100) * FMGE_TOTAL_MARKS) * 0.45,
-              0,
-              FMGE_TOTAL_MARKS
-            )
-          )
-        : Math.round(clamp((overallNetPercent / 100) * FMGE_TOTAL_MARKS, 0, FMGE_TOTAL_MARKS));
+  let projectedGtScore = 0;
+  if (totalMcqs > 0) {
+    if (hasGtData && hasSubjectData) {
+      const subjectBlendWeight = clamp((coveragePercent / 100) * 0.35, 0.08, 0.35);
+      const subjectProjected = (rawSubjectComponent / 100) * FMGE_TOTAL_MARKS;
+      projectedGtScore = Math.round(
+        clamp(
+          recentGtWeighted * (1 - subjectBlendWeight) + subjectProjected * subjectBlendWeight,
+          0,
+          FMGE_TOTAL_MARKS
+        )
+      );
+    } else if (hasGtData) {
+      projectedGtScore = Math.round(clamp(recentGtWeighted, 0, FMGE_TOTAL_MARKS));
+    } else if (hasSubjectData) {
+      const blendedPct = rawSubjectComponent * 0.65 + overallNetPercent * 0.35;
+      projectedGtScore = Math.round(clamp((blendedPct / 100) * FMGE_TOTAL_MARKS, 0, FMGE_TOTAL_MARKS));
+    } else {
+      projectedGtScore = Math.round(clamp((overallNetPercent / 100) * FMGE_TOTAL_MARKS, 0, FMGE_TOTAL_MARKS));
+    }
+  }
 
   const readiness: ReadinessBreakdown = {
     score: readinessScore,
@@ -486,6 +506,7 @@ export function computeAnalytics(
     consistencyComponent: Math.round(consistencyComponent),
     coveragePercent: Math.round(coveragePercent),
     hasGtData,
+    hasSubjectData,
     projectedGtScore,
   };
 

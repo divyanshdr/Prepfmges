@@ -77,6 +77,7 @@ export interface ReadinessBreakdown {
   consistencyComponent: number; // 0-100
   coveragePercent: number; // 0-100
   hasGtData: boolean;
+  hasSubjectData: boolean;
   projectedGtScore: number; // out of 300
 }
 
